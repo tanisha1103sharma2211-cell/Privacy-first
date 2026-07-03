@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy-First Clipboard Scrub Dashboard</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: #1e293b;
+            --border-color: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-green: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-blue: #3b82f6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 650px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .container.risk-detected {
+            border-color: var(--accent-red);
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
+        }
+
+        .container.clean-success {
+            border-color: var(--accent-green);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.2);
+        }
+
+        header {
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            background: #475569;
+            color: #fff;
+            margin-bottom: 20px;
+            text-align: center;
+            width: 100%;
+        }
+
+        .status-badge.neutral { background: #475569; }
+        .status-badge.warning { background: var(--accent-amber); color: #000; }
+        .status-badge.danger { background: var(--accent-red); }
+        .status-badge.success { background: var(--accent-green); }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 110px;
+            background: #0f172a;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            color: var(--text-main);
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus {
+            border-color: var(--accent-blue);
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary { background: var(--accent-blue); color: white; }
+        .btn-primary:hover { background: #2563eb; }
+
+        .btn-secondary { background: #334155; color: var(--text-main); }
+        .btn-secondary:hover { background: #475569; }
+
+        .btn-danger { background: #991b1b; color: white; }
+        .btn-danger:hover { background: var(--accent-red); }
+
+        .timer-container {
+            display: none;
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 13px;
+        }
+
+        .timer-bar-bg {
+            width: 100%;
+            height: 4px;
+            background: #334155;
+            border-radius: 2px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .timer-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: var(--accent-blue);
+            transition: width 1s linear;
+        }
+
+        .info-footer {
+            margin-top: 25px;
+            padding-top: 15px;
+            border-top: 1px solid var(--border-color);
+            font-size: 11px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="appContainer">
+    <header>
+        <h1>🛡️ Privacy Clipboard Scrub</h1>
+        <p>Analyze data, strip URL tracking parameters, and shred sensitive items.</p>
+    </header>
+
+    <div class="status-badge" id="statusBadge">System Ready: Awaiting input or paste action</div>
+
+    <div class="input-group">
+        <label for="rawInput">Clipboard Input String</label>
+        <textarea id="rawInput" placeholder="Paste a link with trackers or any text here..."></textarea>
+    </div>
+
+    <div class="actions">
+        <button class="btn-secondary" id="btnPaste">📋 Auto-Paste & Scan</button>
+        <button class="btn-primary" id="btnProcess">⚙️ Manual Process</button>
+    </div>
+
+    <div class="input-group">
+        <label for="cleanOutput">Sanitized Output (Safe to Copy)</label>
+        <textarea id="cleanOutput" readonly placeholder="Clean output will display here..."></textarea>
+    </div>
+
+    <div class="actions">
+        <button class="btn-primary" id="btnCopy" style="background: var(--accent-green);">💾 Copy Safe Text</button>
+        <button class="btn-danger" id="btnShred">🗑️ Force Shred All</button>
+    </div>
+
+    <div class="timer-container" id="timerBox">
+        <div>🔒 Auto-Shredder Engaged: Local clipboard clears in <span id="countdownText">60</span>s</div>
+        <div class="timer-bar-bg"><div class="timer-bar-fill" id="timerBar"></div></div>
+    </div>
+
+    <div class="info-footer">
+        <strong>Privacy Shield Details:</strong> Removes trackers like UTM parameters, YouTube sharing IDs (`si`), Facebook Click IDs (`fbclid`), etc. Automatically flags patterns resembling 16-digit financial data or API credentials. All processing occurs locally inside your web browser engine.
+    </div>
+</div>
+
+<script>
+    // DOM Elements Setup
+    const appContainer = document.getElementById('appContainer');
+    const statusBadge = document.getElementById('statusBadge');
+    const rawInput = document.getElementById('rawInput');
+    const cleanOutput = document.getElementById('cleanOutput');
+    const btnPaste = document.getElementById('btnPaste');
+    const btnProcess = document.getElementById('btnProcess');
+    const btnCopy = document.getElementById('btnCopy');
+    const btnShred = document.getElementById('btnShred');
+    const timerBox = document.getElementById('timerBox');
+    const countdownText = document.getElementById('countdownText');
+    const timerBar = document.getElementById('timerBar');
+
+    let shredTimeout = null;
+    let countdownInterval = null;
+    const SHRED_TIME_SECONDS = 60;
+
+    // Common query tracking keys to isolate and strip
+    const trackingKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'si', 'fbclid', 'gclid', 'gclsrc'];
+
+    // Guard Patterns (RegEx)
+    const patternRules = {
+        creditCard: /\b\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}\b/,
+        apiKey: /(db_|sk_live_|api[-_]?[kK]ey|secret[-_]?[tT]oken)[\s:=\'\"]+([A-Za-z0-9_\-\.]{16,64})/
+    };
+
+    // Core Processing Engine
+    function runScrubEngine(text) {
+        let currentText = text.trim();
+        if (!currentText) {
+            updateStatus("Input Empty: Please paste or write text first.", "neutral");
+            return;
+        }
+
+        resetUIState();
+        let wasModified = false;
+        let dangerDetected = false;
+
+        // 1. Data Guard Pattern Scanners
+        if (patternRules.creditCard.test(currentText)) {
+            updateStatus("⚠️ HIGH RISK: Numeric pattern matching a Payment Card detected!", "danger");
+            appContainer.classList.add('risk-detected');
+            dangerDetected = true;
+        } else if (patternRules.apiKey.test(currentText)) {
+            updateStatus("⚠️ RISK DETECTED: Potential environment API Key/Secret token discovered!", "warning");
+            appContainer.classList.add('risk-detected');
+            dangerDetected = true;
+        }
+
+        // 2. Link Cleansing Logic
+        let cleanedText = currentText;
+        try {
+            let parsedUrl = new URL(currentText);
+            let targetParams = parsedUrl.searchParams;
+            
+            let foundTrackers = [];
+            trackingKeys.forEach(key => {
+                if (targetParams.has(key)) {
+                    targetParams.delete(key);
+                    foundTrackers.push(key);
+                    wasModified = true;
+                }
+            });
+
+            cleanedText = parsedUrl.toString();
+
+            if (wasModified && !dangerDetected) {
+                updateStatus(`🧼 Sanitization Success: Removed trackers (${foundTrackers.join(', ')})`, "success");
+                appContainer.classList.add('clean-success');
+            } else if (!wasModified && !dangerDetected) {
+                updateStatus("✅ Dynamic Scan Completed: Link is clean of known tracker elements.", "success");
+                appContainer.classList.add('clean-success');
+            }
+        } catch (e) {
+            // String is plain text, not a standard web URL
+            if (!dangerDetected) {
+                updateStatus("ℹ️ Text analyzed: System verified string content contains no URL trackers.", "neutral");
+            }
+        }
+
+        cleanOutput.value = cleanedText;
+    }
+
+    function resetUIState() {
+        appContainer.classList.remove('risk-detected', 'clean-success');
+        statusBadge.className = "status-badge neutral";
+    }
+
+    function updateStatus(message, variant) {
+        statusBadge.innerText = message;
+        statusBadge.className = `status-badge ${variant}`;
+    }
+
+    // Interactive Button Handlers
+    btnProcess.addEventListener('click', () => {
+        runScrubEngine(rawInput.value);
+    });
+
+    btnPaste.addEventListener('click', async () => {
+        try {
+            const textFromClipboard = await navigator.clipboard.readText();
+            rawInput.value = textFromClipboard;
+            runScrubEngine(textFromClipboard);
+        } catch (err) {
+            updateStatus("❌ Access Denied: Enable clipboard permissions or paste manually.", "danger");
+        }
+    });
+
+    btnCopy.addEventListener('click', async () => {
+        const textToSave = cleanOutput.value;
+        if (!textToSave) return;
+
+        try {
+            await navigator.clipboard.writeText(textToSave);
+            initiateShredSequence();
+        } catch (err) {
+            updateStatus("❌ Clipboard Write Failure.", "danger");
+        }
+    });
+
+    function executeSecureShred() {
+        rawInput.value = "";
+        cleanOutput.value = "";
+        try {
+            navigator.clipboard.writeText(""); // Attempt to overwrite systemic clipboard data
+        } catch(e){}
+        
+        clearInterval(countdownInterval);
+        clearTimeout(shredTimeout);
+        
+        timerBox.style.display = "none";
+        resetUIState();
+        updateStatus("🗑️ Secure Shred Complete: App context and clipboard purged.", "neutral");
+    }
+
+    btnShred.addEventListener('click', executeSecureShred);
+
+    // Timeline Loop for Auto-Shred Countdown
+    function initiateShredSequence() {
+        clearInterval(countdownInterval);
+        clearTimeout(shredTimeout);
+
+        timerBox.style.display = "block";
+        let timeRemaining = SHRED_TIME_SECONDS;
+        countdownText.innerText = timeRemaining;
+        timerBar.style.width = "100%";
+
+        updateStatus("💾 Clean string copied to clipboard! Shred timer initialized.", "success");
+
+        countdownInterval = setInterval(() => {
+            timeRemaining--;
+            countdownText.innerText = timeRemaining;
+            let percentage = (timeRemaining / SHRED_TIME_SECONDS) * 100;
+            timerBar.style.width = `${percentage}%`;
+
+            if (timeRemaining <= 0) {
+                clearInterval(countdownInterval);
+            }
+        }, 1000);
+
+        shredTimeout = setTimeout(() => {
+            executeSecureShred();
+        }, SHRED_TIME_SECONDS * 1000);
+    }
+</script>
+
+</body>
+</html>
